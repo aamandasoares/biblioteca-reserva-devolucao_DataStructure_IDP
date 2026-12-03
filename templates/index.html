@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Biblioteca — Lista + Fila em C</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}" />
+</head>
+<body>
+<header>
+  <div class="container">
+    <div>
+      <h1>📚 Sistema de Biblioteca — Reserva e Devolução</h1>
+      <p>catálogo = lista dinâmica encadeada · reservas = fila dinâmica por livro · C + Python (ctypes)</p>
+    </div>
+    <button class="btn neutro" onclick="chamar('/reiniciar', {})">↺ Reiniciar</button>
+  </div>
+</header>
+
+<main>
+  <div class="container grid">
+    <!-- Coluna de operações -->
+    <div class="col">
+      <section class="card">
+        <h2>Operações</h2>
+        <p class="sub">Clique num livro à direita para preencher o código.</p>
+        <div class="tabs">
+          <button class="tab ativa" data-op="emprestar">Emprestar</button>
+          <button class="tab" data-op="reservar">Reservar</button>
+          <button class="tab" data-op="devolver">Devolver</button>
+          <button class="tab" data-op="consultar">Consultar</button>
+          <button class="tab" data-op="cadastrar">Cadastrar</button>
+        </div>
+
+        <form class="form" id="form" onsubmit="enviar(event)">
+          <div class="campo" data-em="emprestar reservar devolver consultar cadastrar">
+            <label>Código do livro<input id="codigo" type="number" min="1" placeholder="ex.: 101" /></label>
+          </div>
+          <div class="campo" data-em="cadastrar">
+            <label>Título<input id="titulo" maxlength="58" placeholder="ex.: O Pequeno Príncipe" /></label>
+          </div>
+          <div class="campo" data-em="cadastrar">
+            <label>Autor<input id="autor" maxlength="38" placeholder="ex.: Antoine de Saint-Exupéry" /></label>
+          </div>
+          <div class="campo linha" data-em="emprestar reservar">
+            <label>Matrícula<input id="matricula" type="number" min="1" placeholder="ex.: 2024001" /></label>
+            <label>Nome<input id="nome" maxlength="38" placeholder="ex.: Ana" /></label>
+          </div>
+          <p class="ajuda" id="ajuda"></p>
+          <button class="btn azul" id="btnEnviar" type="submit">Emprestar</button>
+        </form>
+        <div class="aviso" id="aviso"></div>
+      </section>
+
+      <section class="card">
+        <h2>Log de operações</h2>
+        <p class="sub">O que aconteceu nas estruturas em C.</p>
+        <div class="log" id="log"></div>
+      </section>
+    </div>
+
+    <!-- Coluna de visualização -->
+    <div class="col">
+      <section class="card">
+        <h2>Catálogo — livros na estante <span class="tag lista">Lista encadeada</span></h2>
+        <p class="sub" id="subCatalogo">Inserção ordenada por código · consulta por código · remoção imediata no empréstimo</p>
+        <div class="cadeia" id="catalogo"></div>
+      </section>
+
+      <section class="card">
+        <h2>Emprestados e listas de espera <span class="tag fila">Fila por livro</span></h2>
+        <p class="sub">Cada livro guarda sua própria fila (FIFO): quem reservou primeiro recebe primeiro na devolução.</p>
+        <div id="emprestados"></div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<footer>Atividade Prática 2 — Estrutura de Dados · lista.c · fila.c · biblioteca.c → libbiblioteca.so</footer>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
