@@ -20,7 +20,8 @@ Projeto desenvolvido para a Atividade Prática 2 de Estrutura de Dados do IDP, 2
 - Empréstimo: remove o livro do catálogo na hora e registra com quem ele está.
 - Reserva: o usuário entra no fim da lista de espera (fila) daquele livro.
 - Devolução: se ninguém reservou, o livro volta para a estante; se há fila, o primeiro que reservou recebe o livro.
-- Mostra na tela a lista encadeada (`início → nó → ... → NULL`), a fila de cada livro e um log das operações.
+- Mostra os livros como capas numa estante e, para cada livro emprestado, quem está com ele e a lista de espera.
+- **Modo aula** (botão no topo): mostra a lista encadeada desenhada (`*li → nó → ... → NULL`), os rótulos INÍCIO/FIM das filas, as funções em C chamadas em cada operação e o código das funções principais.
 
 ## 🧱 Estruturas de dados
 
@@ -90,10 +91,10 @@ gcc main.c biblioteca.c lista.c fila.c -o biblioteca
 │   └── index.html      # Página do sistema
 └── static/
     ├── app.css         # Estilos da interface
-    └── app.js          # Interações da página
+    ├── app.js          # Interações da página
+    └── capas/          # Capas dos livros (101.jpg ... 105.jpg)
 ```
 
 ## 🎓 Conceitos praticados
 
 Lista dinâmica encadeada, fila FIFO, estruturas (`struct`), ponteiros e ponteiro para ponteiro, alocação e liberação de memória (`malloc` / `free`) e integração entre C e Python.
-
