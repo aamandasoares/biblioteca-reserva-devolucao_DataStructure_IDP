@@ -1,0 +1,7 @@
+# binários gerados na compilação
+*.so
+*.dll
+*.exe
+biblioteca
+__pycache__/
+.venv/
