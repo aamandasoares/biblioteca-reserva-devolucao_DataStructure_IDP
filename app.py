@@ -1,3 +1,4 @@
+# app.py — Sistema de Biblioteca: estruturas em C (lista + fila) usadas pelo Python via ctypes
 from flask import Flask, jsonify, request, render_template
 from datetime import datetime
 import ctypes
@@ -5,6 +6,9 @@ import os
 
 app = Flask(__name__)
 
+# ── Carregar a biblioteca compartilhada ──────────────────────────────────────
+# Linux/WSL/macOS: gcc -shared -o libbiblioteca.so  -fPIC biblioteca.c lista.c fila.c
+# Windows:         gcc -shared -o libbiblioteca.dll       biblioteca.c lista.c fila.c
 _pasta = os.path.dirname(os.path.abspath(__file__))
 _nome_lib = "libbiblioteca.dll" if os.name == "nt" else "libbiblioteca.so"
 _lib_path = os.path.join(_pasta, _nome_lib)
@@ -13,6 +17,7 @@ if not os.path.exists(_lib_path):
 lib = ctypes.CDLL(_lib_path)
 
 
+# ── Structs espelhadas do C (mesma ordem e tamanho dos campos) ───────────────
 class Usuario(ctypes.Structure):
     _fields_ = [
         ("matricula", ctypes.c_int),
@@ -31,6 +36,7 @@ class Livro(ctypes.Structure):
     ]
 
 
+# ── Assinaturas das funções (argtypes / restype) ─────────────────────────────
 # biblioteca.c
 lib.cria_biblioteca.restype   = ctypes.c_void_p
 lib.cria_biblioteca.argtypes  = []
@@ -65,7 +71,7 @@ lib.tamanho_fila.argtypes      = [ctypes.c_void_p]
 lib.consulta_fila_pos.restype  = ctypes.c_int
 lib.consulta_fila_pos.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.POINTER(Usuario)]
 
-
+# Códigos de retorno (iguais aos #define de biblioteca.h)
 MENSAGENS_ERRO = {
     -1: "Falha de alocação de memória.",
     -2: "Já existe um livro com esse código.",
@@ -77,7 +83,7 @@ MENSAGENS_ERRO = {
     -8: "Esse livro não está emprestado.",
 }
 
-
+# ── Estado global: ponteiro para a Biblioteca criada em C ────────────────────
 _bib: int = lib.cria_biblioteca()
 _log: list = []
 
@@ -91,8 +97,50 @@ def _enc(s: str, limite: int) -> bytes:
     return s.strip().encode("utf-8")[: limite - 1].decode("utf-8", errors="ignore").encode("utf-8")
 
 
-def _registrar(tipo: str, msg: str):
-    _log.append({"hora": datetime.now().strftime("%H:%M:%S"), "tipo": tipo, "msg": msg})
+def _registrar(tipo: str, msg: str, c: str = ""):
+    # "c" guarda quais funções em C foram chamadas (aparece no Modo aula)
+    _log.append({"hora": datetime.now().strftime("%H:%M:%S"), "tipo": tipo, "msg": msg, "c": c})
+
+
+def _capa(codigo: int):
+    """Retorna o caminho da capa em static/capas/<codigo>.jpg, se existir."""
+    if os.path.exists(os.path.join(_pasta, "static", "capas", f"{codigo}.jpg")):
+        return f"/static/capas/{codigo}.jpg"
+    return None
+
+
+def _trecho(arquivo: str, funcao: str) -> str:
+    """Lê do arquivo .c o código de uma função (para mostrar no Modo aula)."""
+    try:
+        linhas = open(os.path.join(_pasta, arquivo), encoding="utf-8").read().split("\n")
+    except OSError:
+        return ""
+    for i, linha in enumerate(linhas):
+        if funcao + "(" in linha and linha.rstrip().endswith("{") and not linha.startswith(" "):
+            nivel, fim = 0, i
+            for j in range(i, len(linhas)):
+                nivel += linhas[j].count("{") - linhas[j].count("}")
+                if nivel == 0:
+                    fim = j
+                    break
+            return "\n".join(linhas[i:fim + 1])
+    return ""
+
+
+TRECHOS = [
+    ("insere_lista_ordenada", "lista.c", "Cadastro / volta à estante",
+     "Percorre a lista com <b>ant</b> e <b>atual</b> até achar a posição pelo código e encaixa o novo nó: no início, no meio ou no fim."),
+    ("remove_lista", "lista.c", "Empréstimo",
+     "Procura o nó pelo código, religa o anterior com o próximo (<b>ant->prox = no->prox</b>) e libera o nó com <b>free</b>. É a remoção imediata da estante."),
+    ("consulta_lista_cod", "lista.c", "Consulta rápida",
+     "Anda nó por nó a partir de <b>*li</b> até encontrar o código pedido."),
+    ("enfileira", "fila.c", "Reserva",
+     "Cria um nó e coloca no <b>FIM</b> da fila do livro. Se a fila estava vazia, ele também vira o <b>início</b>."),
+    ("desenfileira", "fila.c", "Devolução com fila",
+     "Remove o nó do <b>INÍCIO</b> (quem reservou primeiro) e devolve o usuário por ponteiro. FIFO."),
+    ("devolver_livro", "biblioteca.c", "Regra da devolução",
+     "Se a fila está vazia, o livro volta para a lista do catálogo; senão, é repassado ao primeiro da fila."),
+]
 
 
 def _ler_fila(fila_ptr) -> list:
@@ -115,6 +163,7 @@ def _ler_lista(lista_ptr) -> list:
             "leitor": {"matricula": lv.matricula_leitor, "nome": _txt(lv.nome_leitor)}
                       if lv.matricula_leitor else None,
             "espera": _ler_fila(lv.espera),
+            "capa":   _capa(lv.codigo),
         })
         pos += 1
     return livros
@@ -150,16 +199,19 @@ def _popular_exemplo():
     ]
     for cod, titulo, autor in exemplos:
         lib.cadastrar_livro(_bib, cod, _enc(titulo, 60), _enc(autor, 40))
-    _registrar("info", f"Biblioteca criada com {len(exemplos)} livros de exemplo.")
+    _registrar("info", f"Biblioteca criada com {len(exemplos)} livros no acervo.",
+               "cria_biblioteca() → cria_lista() x2; cadastrar_livro() x5")
 
 
 _popular_exemplo()
 
 
-
+# ── Rotas ────────────────────────────────────────────────────────────────────
 @app.get("/")
 def index():
-    return render_template("index.html")
+    trechos = [{"funcao": f, "arquivo": a, "quando": q, "explica": e, "codigo": _trecho(a, f)}
+               for f, a, q, e in TRECHOS]
+    return render_template("index.html", trechos=trechos)
 
 
 @app.get("/estado")
@@ -176,7 +228,8 @@ def cadastrar():
     r = lib.cadastrar_livro(_bib, cod, _enc(titulo, 60), _enc(autor, 40))
     if r != 1:
         return _resposta(False, MENSAGENS_ERRO.get(r, "Erro."))
-    _registrar("cadastro", f"Livro #{cod} \"{titulo}\" inserido no catálogo.")
+    _registrar("cadastro", f"Livro #{cod} \"{titulo}\" inserido no catálogo.",
+               "cadastrar_livro() → cria_fila() + insere_lista_ordenada(catalogo)")
     return _resposta(True, f"Livro #{cod} cadastrado na estante.")
 
 
@@ -189,7 +242,8 @@ def emprestar():
     r = lib.emprestar_livro(_bib, cod, mat, _enc(nome, 40))
     if r != 1:
         return _resposta(False, MENSAGENS_ERRO.get(r, "Erro."))
-    _registrar("emprestimo", f"Livro #{cod} removido do catálogo e emprestado para {nome} ({mat}).")
+    _registrar("emprestimo", f"Livro #{cod} removido do catálogo e emprestado para {nome} ({mat}).",
+               "emprestar_livro() → remove_lista(catalogo) + insere_lista_ordenada(emprestados)")
     return _resposta(True, f"Livro #{cod} emprestado para {nome}.")
 
 
@@ -202,7 +256,8 @@ def reservar():
     r = lib.reservar_livro(_bib, cod, mat, _enc(nome, 40))
     if r <= 0:
         return _resposta(False, MENSAGENS_ERRO.get(r, "Erro."))
-    _registrar("reserva", f"{nome} ({mat}) entrou na fila do livro #{cod} — posição {r}.")
+    _registrar("reserva", f"{nome} ({mat}) entrou na fila do livro #{cod} — posição {r}.",
+               "reservar_livro() → consulta_lista_cod(emprestados) + enfileira(espera)")
     return _resposta(True, f"Reserva feita: {nome} é o {r}º da fila.")
 
 
@@ -215,11 +270,13 @@ def devolver():
     prox = Usuario()
     r = lib.devolver_livro(_bib, cod, ctypes.byref(prox))
     if r == 1:
-        _registrar("devolucao", f"Livro #{cod} devolvido — fila vazia, voltou para o catálogo.")
+        _registrar("devolucao", f"Livro #{cod} devolvido — fila vazia, voltou para o catálogo.",
+                   "devolver_livro() → remove_lista(emprestados) + fila_vazia() + insere_lista_ordenada(catalogo)")
         return _resposta(True, f"Livro #{cod} voltou para a estante.")
     if r == 2:
         nome = _txt(prox.nome)
-        _registrar("devolucao", f"Livro #{cod} devolvido — desenfileirado {nome} ({prox.matricula}), que recebe o livro.")
+        _registrar("devolucao", f"Livro #{cod} devolvido — desenfileirado {nome} ({prox.matricula}), que recebe o livro.",
+                   "devolver_livro() → remove_lista(emprestados) + desenfileira(espera) + insere_lista_ordenada(emprestados)")
         return _resposta(True, f"Livro #{cod} repassado para {nome}, 1º da fila.")
     return _resposta(False, MENSAGENS_ERRO.get(r, "Erro."))
 
